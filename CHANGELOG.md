@@ -9,6 +9,15 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 - **`x.yy.x.x`** : ajout de fonctionnalités décisives (ex. : ajout de l'Îlot dynamique).
 - **Version majeure (`y.x.x.x`)** : conservation du schéma déjà en place (proposée lorsque l'ampleur des changements le justifie ; décision finale validée par l'utilisateur).
 
+## [0.4.10.1] — 2026-12-05
+
+### Corrigé
+- **Rafraîchissement temps réel de la vue d'ensemble** (`main.qml`, `OverviewOverlay.qml`) : écoute de `Hyprland.rawEvent` (`openwindow`, `closewindow`, `movewindow`, `windowtitlev2`, `changefloatingmode`, `fullscreen`) et de `Hyprland.toplevels.valuesChanged` afin d'afficher immédiatement les nouvelles fenêtres et leurs aperçus lorsque l'overview est ouverte.
+
+### Modifié
+- **Légende de la cheatsheet** (`Cheatsheet.qml`) : ajout d'une ligne d'astuce sous l'en-tête précisant le clic sur `Shift`/`Ctrl`/`Alt` (`Super` pour réinitialiser) et le survol des touches.
+- **Captures du README** (`docs/screenshots/config_panel.png`, `docs/screenshots/cheatsheet.png`) : régénération sans widgets de bureau visibles.
+
 ## [0.4.10.0] — 2026-12-05
 
 ### Ajouté

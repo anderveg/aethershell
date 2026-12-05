@@ -458,6 +458,16 @@ Item {
                 }
             }
 
+            // ── Légende interactive ──────────────────────────────────────
+            Text {
+                width: parent.width
+                text: "Astuce : cliquer sur Shift, Ctrl ou Alt pour afficher leurs raccourcis (Super pour réinitialiser) · survoler une touche pour les détails"
+                color: Qt.alpha(Theme.fg, 0.68)
+                font.family: Theme.fontUi
+                font.pixelSize: Theme.text2xs
+                horizontalAlignment: Text.AlignLeft
+            }
+
             // ── Clavier visuel ───────────────────────────────────────────
             Column {
                 id: keyboardCol

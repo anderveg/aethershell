@@ -300,6 +300,24 @@ FocusScope {
         onTriggered: root.refreshRequested()
     }
 
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            const n = event ? event.name : ""
+            if (n === "openwindow" || n === "closewindow" || n === "movewindow" || n === "movewindowv2"
+                    || n === "windowtitlev2" || n === "changefloatingmode" || n === "fullscreen") {
+                refreshDelay.restart()
+            }
+        }
+    }
+
+    Connections {
+        target: Hyprland.toplevels
+        function onValuesChanged() {
+            refreshDelay.restart()
+        }
+    }
+
     Keys.onEscapePressed: root.closeRequested()
 
     Connections {

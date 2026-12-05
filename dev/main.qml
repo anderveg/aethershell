@@ -701,6 +701,29 @@ Item {
         }
     }
 
+    Timer {
+        id: overviewRefreshTimer
+        interval: 80
+        repeat: false
+        onTriggered: {
+            if (Theme.overviewVisible && !overviewClientsProc.running) {
+                overviewClientsProc.running = true
+            }
+        }
+    }
+
+    Connections {
+        target: Hyprland
+        enabled: Theme.overviewVisible
+        function onRawEvent(event) {
+            const n = event ? event.name : ""
+            if (n === "openwindow" || n === "closewindow" || n === "movewindow" || n === "movewindowv2"
+                    || n === "windowtitlev2" || n === "changefloatingmode" || n === "fullscreen") {
+                overviewRefreshTimer.restart()
+            }
+        }
+    }
+
     FullscreenOverlay {
         id: overviewWindow
         screen: topBarWindow.screen
