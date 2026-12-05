@@ -9,6 +9,19 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 - **`x.yy.x.x`** : ajout de fonctionnalités décisives (ex. : ajout de l'Îlot dynamique).
 - **Version majeure (`y.x.x.x`)** : conservation du schéma déjà en place (proposée lorsque l'ampleur des changements le justifie ; décision finale validée par l'utilisateur).
 
+## [0.4.10.0] — 2026-12-05
+
+### Ajouté
+- **Vue d'ensemble plein écran adaptative** (`OverviewOverlay.qml`) : refonte sans cadre ni surface opaque reposant uniquement sur le flou d'arrière-plan Hyprland (`shell-overview`), avec barre de filtre centrée en haut et taille dynamique des aperçus en direct (grands aperçus jusqu'à `680 px` quand peu de fenêtres sont ouvertes, réduction automatique selon le nombre de fenêtres).
+- **Glisser-déposer vers les bureaux** (`OverviewOverlay.qml`) : barre de dépôt en bas de l'écran (`Bureau 1`–`5+` et `Scratchpad`) avec vignette flottante pour déplacer une fenêtre vers un autre bureau à la souris.
+- **Colonne dédiée aux fenêtres minimisées** (`OverviewOverlay.qml`) : les fenêtres minimisées sont séparées de la grille des bureaux et s'affichent à la demande sur une couche en colonne à droite via le bouton `Minimisées (N)` en bas à droite (restauration au clic via `MinimizedWindows.rappelerFenetre` ou glisser-déposer vers un bureau).
+
+### Corrigé
+- **Menu contextuel de la vue d'ensemble** (`OverviewOverlay.qml`) : utilisation de `Hyprland.dispatch` en syntaxe Lua (`hl.dsp.window.fullscreen`, `hl.dsp.window.float`, `hl.dsp.window.move`) pour les actions du clic droit (plein écran, flottant/tuilé, déplacement vers un bureau).
+
+### Documentation
+- **README concis & multilingue** (`README.md`, `README.{en,es,de}.md`, `docs/screenshots/`) : refonte synthétique avec captures d'écran du panneau de configuration et de la cheatsheet clavier visuel.
+
 ## [0.4.9.0] — 2026-11-27
 
 ### Ajouté
