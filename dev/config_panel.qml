@@ -637,7 +637,6 @@ Rectangle {
         { type: "usb",     label: "Périphériques" },
         { type: "todo",    label: "Tâches" },
         { type: "presse_papiers", label: "Presse-papiers" },
-        { type: "deepseek", label: "DeepSeek" },
         { type: "antigravity", label: "Antigravity" },
         // Fusion des trois précédents : un seul widget, blocs empilés.
         { type: "comptes",  label: "Quotas IA" }

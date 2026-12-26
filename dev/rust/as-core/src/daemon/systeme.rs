@@ -39,10 +39,15 @@ struct NetState {
 static MEM_CPU: Mutex<Option<CpuState>> = Mutex::new(None);
 static MEM_NET: Mutex<Option<NetState>> = Mutex::new(None);
 static CPU_NOM_CACHE: OnceLock<String> = OnceLock::new();
-static MONO_ORIGIN: OnceLock<Instant> = OnceLock::new();
 
 fn mono_secs() -> f64 {
-    MONO_ORIGIN.get_or_init(Instant::now).elapsed().as_secs_f64()
+    unsafe {
+        let mut ts: libc::timespec = std::mem::zeroed();
+        if libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts) == 0 {
+            return ts.tv_sec as f64 + (ts.tv_nsec as f64) * 1e-9;
+        }
+    }
+    unix_secs()
 }
 
 fn unix_secs() -> f64 {
@@ -262,6 +267,7 @@ fn memoire_mesures() -> Option<MemInfo> {
     })
 }
 
+#[derive(Clone)]
 struct GpuInfo {
     utilisation: f64,
     temperature: f64,
@@ -274,25 +280,39 @@ fn gpu_nvidia() -> Option<GpuInfo> {
     if !Path::new("/dev/nvidia0").exists() && !Path::new("/dev/nvidiactl").exists() {
         return None;
     }
-    let out = run_cmd_stdout(
-        "nvidia-smi",
-        &[
-            "--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,power.draw",
-            "--format=csv,noheader,nounits",
-        ],
-    )?;
-    let line = out.lines().next()?;
-    let cols: Vec<&str> = line.split(',').map(|s| s.trim()).collect();
-    if cols.len() < 4 {
-        return None;
+    static NVIDIA_CACHE: Mutex<Option<(Instant, Option<GpuInfo>)>> = Mutex::new(None);
+    if let Ok(guard) = NVIDIA_CACHE.lock() {
+        if let Some((ts, ref cached)) = *guard {
+            if ts.elapsed() < std::time::Duration::from_secs(8) {
+                return cached.clone();
+            }
+        }
     }
-    Some(GpuInfo {
-        utilisation: cols[0].parse().ok()?,
-        temperature: cols[1].parse().ok()?,
-        vram_mb: cols[2].parse().ok()?,
-        vram_total_mb: cols[3].parse().ok()?,
-        power_w: cols.get(4).and_then(|s| s.parse::<f64>().ok()).map(round1),
-    })
+    let res = (|| {
+        let out = run_cmd_stdout(
+            "nvidia-smi",
+            &[
+                "--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,power.draw",
+                "--format=csv,noheader,nounits",
+            ],
+        )?;
+        let line = out.lines().next()?;
+        let cols: Vec<&str> = line.split(',').map(|s| s.trim()).collect();
+        if cols.len() < 4 {
+            return None;
+        }
+        Some(GpuInfo {
+            utilisation: cols[0].parse().ok()?,
+            temperature: cols[1].parse().ok()?,
+            vram_mb: cols[2].parse().ok()?,
+            vram_total_mb: cols[3].parse().ok()?,
+            power_w: cols.get(4).and_then(|s| s.parse::<f64>().ok()).map(round1),
+        })
+    })();
+    if let Ok(mut guard) = NVIDIA_CACHE.lock() {
+        *guard = Some((Instant::now(), res.clone()));
+    }
+    res
 }
 
 fn read_int_file(p: &Path) -> Option<i64> {
@@ -317,7 +337,7 @@ fn gpu_amd() -> Option<GpuInfo> {
         let dev = card.join("device");
         let vendor = fs::read_to_string(dev.join("vendor")).unwrap_or_default();
         let busy_path = dev.join("gpu_busy_percent");
-        if vendor.trim().to_ascii_lowercase() != "0x1002" && !busy_path.is_file() {
+        if !vendor.trim().eq_ignore_ascii_case("0x1002") && !busy_path.is_file() {
             continue;
         }
         let Some(util) = read_int_file(&busy_path) else { continue };
@@ -416,6 +436,7 @@ fn temp_cpu() -> Option<f64> {
     candidats.into_iter().reduce(f64::max)
 }
 
+#[allow(clippy::type_complexity)]
 fn tous_capteurs_et_ventilateurs() -> (Vec<(f64, String)>, Vec<(i64, String)>) {
     let mut capteurs = Vec::new();
     let mut ventilos = Vec::new();
@@ -646,24 +667,39 @@ fn zombies_proc() -> u64 {
 }
 
 fn systemd_failed(user: bool) -> Vec<String> {
+    static SYS_CACHE: Mutex<Option<(Instant, Vec<String>)>> = Mutex::new(None);
+    static USR_CACHE: Mutex<Option<(Instant, Vec<String>)>> = Mutex::new(None);
+    let cache = if user { &USR_CACHE } else { &SYS_CACHE };
+    if let Ok(guard) = cache.lock() {
+        if let Some((ts, ref cached)) = *guard {
+            if ts.elapsed() < std::time::Duration::from_secs(30) {
+                return cached.clone();
+            }
+        }
+    }
     let args: Vec<&str> = if user {
         vec!["--user", "--failed", "--no-legend", "--plain", "--no-pager"]
     } else {
         vec!["--failed", "--no-legend", "--plain", "--no-pager"]
     };
-    let Some(out) = run_cmd_stdout("systemctl", &args) else {
-        return vec![];
-    };
-    let mut unites = Vec::new();
-    for line in out.lines() {
-        let mut cols = line.split_whitespace();
-        if let Some(first) = cols.next() {
-            if first != "●" {
-                unites.push(first.to_string());
-            } else if let Some(second) = cols.next() {
-                unites.push(second.to_string());
+    let unites = if let Some(out) = run_cmd_stdout("systemctl", &args) {
+        let mut v = Vec::new();
+        for line in out.lines() {
+            let mut cols = line.split_whitespace();
+            if let Some(first) = cols.next() {
+                if first != "●" {
+                    v.push(first.to_string());
+                } else if let Some(second) = cols.next() {
+                    v.push(second.to_string());
+                }
             }
         }
+        v
+    } else {
+        vec![]
+    };
+    if let Ok(mut guard) = cache.lock() {
+        *guard = Some((Instant::now(), unites.clone()));
     }
     unites
 }
@@ -1035,7 +1071,7 @@ fn processus_list(limite: usize) -> (Vec<Value>, bool) {
     for r in par_ram.into_iter().take(limite) { by_pid.insert(r.0, r); }
 
     let mut par_gpu: Vec<_> = rows.iter().filter(|r| r.4 > 0).cloned().collect();
-    par_gpu.sort_by(|a, b| b.4.cmp(&a.4));
+    par_gpu.sort_by_key(|a| std::cmp::Reverse(a.4));
     for r in par_gpu.into_iter().take(limite) { by_pid.insert(r.0, r); }
 
     let mut selected: Vec<_> = by_pid.into_values().collect();

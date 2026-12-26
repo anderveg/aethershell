@@ -209,7 +209,7 @@ Item {
 
     Timer {
         id: indicateursTimer
-        interval: 5000
+        interval: 15000
         repeat: true
         running: Theme.barStyle === "island"
         triggeredOnStart: true
@@ -332,7 +332,6 @@ Item {
         && !panelOpen
     readonly property bool meteoExpanded: Theme.barStyle === "island"
         && Theme.activePopup === "applet:meteo"
-        && Theme.ilotAppletCornerFor("meteo") === ""
         && !panelOpen
         && !notifToastActive
     readonly property bool wallpaperExpanded: Theme.barStyle === "island"
@@ -602,7 +601,7 @@ Item {
         Theme.islandLauncherOpen = false
         if (act === "dnd") {
             ShellState.doNotDisturb = !ShellState.doNotDisturb
-            Quickshell.execDetached([Quickshell.shellPath("core/as-core"), "config", "style", "do_not_disturb", ShellState.doNotDisturb ? "true" : "false"])
+            ConfigStore.runCmd(["style", "do_not_disturb", ShellState.doNotDisturb ? "true" : "false"])
         } else if (act === "caffeine") {
             SystemServices.definirCaffeine(!SystemServices.caffeineActif)
         } else if (act === "nuit") {
@@ -611,7 +610,7 @@ Item {
             Quickshell.execDetached([Quickshell.shellPath("core/as-core"), "nuit", "temperature", String(entry.asArg)])
         } else if (act === "barre") {
             const next = Theme.barStyle === "island" ? "classic" : "island"
-            Quickshell.execDetached([Quickshell.shellPath("core/as-core"), "config", "style", "bar_style", next])
+            ConfigStore.runCmd(["style", "bar_style", next])
         } else if (act === "widgets") {
             ShellState.setWidgetsBureauVisibles(!Theme.widgetsBureauVisibles)
         } else if (act === "theme_picker") {
@@ -674,7 +673,7 @@ Item {
     }
 
     Timer {
-        interval: (root.liveRecording.active || root.liveDownloads.length > 0) ? 1000 : 5000
+        interval: (root.liveRecording.active || root.liveDownloads.length > 0) ? 2000 : 10000
         repeat: true
         running: Theme.barStyle === "island"
         triggeredOnStart: true

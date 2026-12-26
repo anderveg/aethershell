@@ -450,7 +450,8 @@ fn famille(model_id: &str) -> &'static str {
 }
 
 fn court_nom(nom: &str) -> String {
-    let re = Regex::new(r"\s*\([^)]*\)\s*$").unwrap();
+    static RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    let re = RE.get_or_init(|| Regex::new(r"\s*\([^)]*\)\s*$").unwrap());
     let stripped = re.replace(nom, "").trim().to_string();
     if stripped.to_ascii_lowercase().starts_with("claude ") {
         stripped[7..].to_string()
@@ -563,7 +564,8 @@ fn lire_modeles(acces: &str, projet: &str) -> (Option<Vec<Value>>, Option<String
         Ok(r) => r,
         Err((msg, code)) => return (None, Some(format!("API modèles : {}", msg)), code),
     };
-    let nom_re = Regex::new(r"(?i)gemini|claude|gpt").unwrap();
+    static NOM_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    let nom_re = NOM_RE.get_or_init(|| Regex::new(r"(?i)gemini|claude|gpt").unwrap());
     let mut utiles = Vec::new();
     if let Some(table) = rep.get("models").and_then(|v| v.as_object()) {
         for (nom, info) in table {
@@ -683,7 +685,8 @@ fn depuis_api() -> (Option<Vec<Value>>, Option<String>, String) {
 
 fn annee_du_fichier(chemin: &Path) -> (i32, i32, i32) {
     let name = chemin.file_name().and_then(|s| s.to_str()).unwrap_or("");
-    let re = Regex::new(r"(20\d{2})(\d{2})(\d{2})_").unwrap();
+    static RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    let re = RE.get_or_init(|| Regex::new(r"(20\d{2})(\d{2})(\d{2})_").unwrap());
     if let Some(cap) = re.captures(name) {
         return (
             cap[1].parse().unwrap_or(2026),
@@ -706,8 +709,10 @@ fn annee_du_fichier(chemin: &Path) -> (i32, i32, i32) {
 
 fn depuis_logs() -> Map<String, Value> {
     let now = now_secs();
-    let line_re = Regex::new(r"^([IWEF])(\d{2})(\d{2}) (\d{2}):(\d{2}):(\d{2})\.\d+\s+\d+\s+\S+\]\s*(.*)$").unwrap();
-    let delai_re = Regex::new(r"Resets in (?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?").unwrap();
+    static LINE_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    static DELAI_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    let line_re = LINE_RE.get_or_init(|| Regex::new(r"^([IWEF])(\d{2})(\d{2}) (\d{2}):(\d{2}):(\d{2})\.\d+\s+\d+\s+\S+\]\s*(.*)$").unwrap());
+    let delai_re = DELAI_RE.get_or_init(|| Regex::new(r"Resets in (?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?").unwrap());
     let h = home_dir();
     let log_dirs = [
         h.join(".gemini/antigravity/log"),

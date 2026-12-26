@@ -169,9 +169,22 @@ fn numeros_version(version: &str) -> Option<(u64, u64, u64, u64)> {
 }
 
 pub fn run_maj_shell(args: &[String]) -> i32 {
+    let cache_path = cache_dir().join("quickshell").join("maj_shell.json");
+    let cached_tag = read_json_value(&cache_path)
+        .get("distante")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let tag_ok = !cached_tag.is_empty()
+        && cached_tag.starts_with('v')
+        && cached_tag[1..]
+            .bytes()
+            .all(|b| b.is_ascii_digit() || b == b'.');
+    let ref_cible = if tag_ok { cached_tag.as_str() } else { BRANCHE };
     let lien = format!(
         "https://raw.githubusercontent.com/{}/{}/install.sh",
-        DEPOT, BRANCHE
+        DEPOT, ref_cible
     );
     // Télécharger PUIS exécuter, jamais `curl | bash` : le script se ré-exécute
     // depuis le disque (`exec env AETHER_REEXEC=1 bash "$CIBLE/install.sh"`) dès

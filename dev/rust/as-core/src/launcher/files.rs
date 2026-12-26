@@ -53,7 +53,7 @@ pub fn lister(dossier: &str, extensions: Option<&[String]>) -> Value {
             Some((nom, e.path()))
         })
         .collect();
-    items.sort_by(|a, b| a.0.to_ascii_lowercase().cmp(&b.0.to_ascii_lowercase()));
+    items.sort_by_key(|a| a.0.to_ascii_lowercase());
 
     let mut dossiers = Vec::new();
     let mut fichiers = Vec::new();

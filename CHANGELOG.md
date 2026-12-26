@@ -2,12 +2,31 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
-### Convention de numérotation (`A.BB.CC.DD`)
+## [0.4.11.0] — 2026-12-26
 
-- **`x.x.x.yy`** : corrections de bugs, correctifs mineurs.
-- **`x.x.yy.x`** : ajout de nouvelles fonctionnalités.
-- **`x.yy.x.x`** : ajout de fonctionnalités décisives (ex. : ajout de l'Îlot dynamique).
-- **Version majeure (`y.x.x.x`)** : conservation du schéma déjà en place (proposée lorsque l'ampleur des changements le justifie ; décision finale validée par l'utilisateur).
+### Ajouté
+- **Applet Lanceur pour l'Îlot dynamique** (`LauncherApplet.qml`, `IslandAppletLayout.qml`, `applets_catalogue.json`, `Icon.qml`, `qmldir`) : nouvel applet QML configurable dans le panneau de configuration (pilule ou coins, modes *Repos / Étendu / Les deux*) avec icône `hexagon`, ouvrant le lanceur intégré (`Theme.islandLauncherOpen` / `Theme.spotlightVisible`).
+
+### Modifié
+- **Systray & Arch-Update** (`SystrayApplet.qml`) : masquage automatique de l'icône `Arch-Update` dans le systray lorsque l'applet *Mises à jour* (`maj`) est actif ; ajout de `pragma ComponentBehavior: Bound`.
+- **Mode Caffeine au démarrage** (`ConfigStore.qml`) : réinitialisation systématique de `caffeine_actif` à `false` au démarrage du shell pour éviter qu'un oubli ne bloque `hypridle` après redémarrage (les bascules manuelles et profils d'environnement restent actifs en session).
+- **Suppression du widget `deepseek`** (`config_panel.qml`, `config_mgr.rs`, `first_run.rs`) : retrait du widget redondant au profit du widget *Quotas IA* (`comptes`, qui conserve DeepSeek comme fournisseur).
+
+### Corrigé
+- **Popup météo étendu dans l'Îlot dynamique** (`Theme.qml`, `DynamicIsland.qml`, `Applet.qml`) : rétablissement de l'extension forecast dans l'îlot au clic sur l'applet météo (dans la pilule comme dans un coin).
+- **Icônes `visibility` / `visibility_off`** (`Icon.qml`) : ajout des glyphes manquants pour le bouton et la colonne des fenêtres minimisées de `OverviewOverlay.qml`.
+- **Audit QML** (`IslandTabControles.qml`, `Theme.qml`, `OverviewOverlay.qml`, `main.qml`) : garde avant `JSON.parse` sur sortie vide, suppression de la propriété morte `root.widgets`, déduplication de l'écoute `Hyprland.rawEvent` + `Hyprland.toplevels` pour la vue d'ensemble, et cohérence `Hyprland.usingLua !== false`.
+- **Verrou transactionnel `FileLock` & sérialisation QML** (`config_mgr.rs`, `SystemServices.qml`, `DynamicIsland.qml`) : verrou réentrant sur tout le cycle lire-modifier-écrire des JSON de configuration (20/20 écritures concurrentes persistées) et passage par `ConfigStore.runCmd`.
+- **Intégrité modèle ONNX** (`wallfx/img_ops.rs`) : vérification effective de `MODEL_SHA256` avec cache `(mtime, len)`.
+- **Recherche plein texte de documents** (`dev/core/texte_doc.sh`, `launcher/service.rs`) : rétablissement de l'extraction `.pdf`, `.docx`, `.odt`, `.odp` via `rg --pre core/texte_doc.sh`.
+- **Horodatage CPU monotone** (`daemon/systeme.rs`) : lecture de `CLOCK_MONOTONIC` système au lieu d'une origine locale au processus, supprimant le `sleep(200 ms)` systématique sur `as-core systeme`.
+- **Wi-Fi & durcissement** (`system_service.rs`, `SystemServices.qml`, `qylock.rs`, `system_tools.rs`, `config_mgr.rs`, `config_hypr.rs`, `homelab.rs`, `flotte_agir.sh`) : mot de passe Wi-Fi transmis par `stdin` (`wifi_connect_stdin`) et garde `--` sur `nmcli`, refus `..` dans `qylock.rs`, tag de release en cache pour `install.sh`, code de sortie `2` sur action `config` inconnue, validation `mode_str` et rotation sur `primary_monitor`, validation `noeud` Proxmox et garde `ssh --`.
+
+### Optimisé
+- **Widgets masqués ou hors bureau** (`DesktopWidgetsLayer.qml`) : `Loader.active: widgetWindow.visible` évite de lancer `as-core daemon 2` ou `udevadm monitor` pour les widgets désactivés ou d'un autre bureau.
+- **Écritures de style & caches** (`config_mgr.rs`, `config_hypr.rs`, `daemon/systeme.rs`) : `sync_theme.sh` limité aux clés de thème/couleurs/rayon, cache TTL `8 s` sur `nvidia-smi` et `30 s` sur `systemctl --failed`, un seul `timedatectl` + cache `display_cache.json` de `5 s` (`config state` à chaud : `3 ms`).
+- **Cadences de sondage & `user-dirs.dirs`** (`SystemServices.qml`, `DynamicIsland.qml`, `daemon/live_activity.rs`) : intervalles relâchés (`30 s` info système, `15 s` indicateurs, `10 s`/`2 s` live-activity) et lecture directe de `user-dirs.dirs` sans `xdg-user-dir` (`live-activity` : `61 ms` → `20 ms`).
+- **Backend Rust `as-core`** (`todo.rs`, `antigravity.rs` et nettoyage global) : mise en cache des regex via `std::sync::OnceLock` et résolution des 23 avertissements `cargo clippy` (`0` avertissement restant).
 
 ## [0.4.10.1] — 2026-12-05
 

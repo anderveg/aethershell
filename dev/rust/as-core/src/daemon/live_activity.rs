@@ -66,10 +66,27 @@ fn probe_wf_recorder() -> Value {
 }
 
 fn download_dir() -> Option<PathBuf> {
-    if let Some(p) = run_cmd_stdout("xdg-user-dir", &["DOWNLOAD"]) {
-        let pb = PathBuf::from(&p);
-        if pb.is_dir() {
-            return Some(pb);
+    let cfg_dir = std::env::var("XDG_CONFIG_HOME")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home_dir().join(".config"));
+    if let Ok(txt) = fs::read_to_string(cfg_dir.join("user-dirs.dirs")) {
+        for line in txt.lines() {
+            let trimmed = line.trim();
+            if let Some(rest) = trimmed.strip_prefix("XDG_DOWNLOAD_DIR=") {
+                let raw = rest.trim().trim_matches('"').trim_matches('\'');
+                let expanded = if let Some(rel) = raw.strip_prefix("$HOME/") {
+                    home_dir().join(rel)
+                } else if raw == "$HOME" {
+                    home_dir()
+                } else {
+                    PathBuf::from(raw)
+                };
+                if expanded.is_dir() {
+                    return Some(expanded);
+                }
+            }
         }
     }
     for cand in ["Téléchargements", "Downloads"] {

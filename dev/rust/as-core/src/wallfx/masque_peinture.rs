@@ -77,7 +77,7 @@ fn fill_polygon(buf: &mut [u8], w: usize, h: usize, pts: &[(f64, f64)]) {
             }
         }
         xs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-        for pair in xs.chunks_exact(2) {
+        for pair in xs.as_chunks::<2>().0 {
             let x_start = (pair[0].floor() as isize).max(0) as usize;
             let x_end = (pair[1].ceil() as isize).min((w - 1) as isize) as usize;
             for x in x_start..=x_end {

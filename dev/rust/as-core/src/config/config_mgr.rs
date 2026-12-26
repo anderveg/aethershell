@@ -30,7 +30,7 @@ const WIDGET_TYPES: &[&str] = &[
     "horloge", "date", "meteo", "combo", "musique", "visualiseur", "systeme",
     "reseau", "disques", "homelab", "hermes", "usb", "todo",
     "presse_papiers", "notes", "sticker",
-    "deepseek", "ollama", "antigravity", "comptes",
+    "ollama", "antigravity", "comptes",
 ];
 
 const COLOR_KEYS: &[&str] = &[
@@ -171,6 +171,7 @@ fn widget_add(wtype: &str, workspace: i64, x: i64, y: i64) -> String {
     if !WIDGET_TYPES.contains(&wtype) {
         return String::new();
     }
+    let _lock = crate::common::lock::FileLock::acquire(&widgets_path());
     let mut items = load_widgets_vec();
     for w in &items {
         if w.get("type").and_then(|v| v.as_str()) == Some(wtype) {
@@ -191,6 +192,7 @@ fn widget_add(wtype: &str, workspace: i64, x: i64, y: i64) -> String {
 }
 
 fn widget_update<F: FnOnce(&mut Map<String, Value>)>(wid: &str, f: F) {
+    let _lock = crate::common::lock::FileLock::acquire(&widgets_path());
     let mut items = load_widgets_vec();
     for w in &mut items {
         if w.get("id").and_then(|v| v.as_str()) == Some(wid) {
@@ -283,6 +285,7 @@ fn normalize_dir_var(raw: &str) -> Option<String> {
 }
 
 fn update_style_var(key: &str, value: &str) {
+    let _lock = crate::common::lock::FileLock::acquire(&style_path());
     if key == "wallpaper_dir" {
         if let Some(clean) = normalize_dir_var(value) {
             let mut data = read_map(&style_path());
@@ -470,9 +473,16 @@ fn update_style_var(key: &str, value: &str) {
         let ws_speed = data.get("ws_anim_speed").and_then(|v| v.as_f64()).unwrap_or(1.9);
         crate::config::config_hypr::apply_ws_animation(ws_style, ws_speed);
     }
-    let rofi_script = core_dir().join("sync_theme.sh");
-    if rofi_script.is_file() {
-        let _ = Command::new("bash").arg(rofi_script).status();
+    let theme_changed = matches!(
+        key,
+        "theme" | "theme_mode" | "matugen_scheme" | "color"
+            | "accent" | "bar_bg" | "surface_bg" | "global_radius"
+    ) || key.starts_with("color_") || key.starts_with("theme_");
+    if theme_changed {
+        let rofi_script = core_dir().join("sync_theme.sh");
+        if rofi_script.is_file() {
+            let _ = Command::new("bash").arg(rofi_script).status();
+        }
     }
 }
 
@@ -975,7 +985,7 @@ fn planka_test() -> Value {
 pub fn run(args: &[String]) -> i32 {
     let action = args.first().map(|s| s.as_str()).unwrap_or("state");
     match action {
-        "state" => sortir(&get_full_config_state()),
+        "" | "state" => sortir(&get_full_config_state()),
         // Lecture brute d'une clé de `style_vars.json` (chemin pointé :
         // `wallpaper_dir`, `palette.dynamic.accent`). Sert aux scripts shell qui
         // lisaient le fichier en Python : une valeur scalaire est écrite telle
@@ -1133,6 +1143,7 @@ pub fn run(args: &[String]) -> i32 {
         }
         "planka_test" => sortir(&planka_test()),
         "complete_first_run" => {
+            let _lock = crate::common::lock::FileLock::acquire(&style_path());
             let mut data = read_map(&style_path());
             data.insert("first_run_completed".into(), json!(true));
             if !data.contains_key("kb_layout") {
@@ -1142,6 +1153,7 @@ pub fn run(args: &[String]) -> i32 {
             sortir(&get_full_config_state())
         }
         "panel_section" if args.len() >= 3 => {
+            let _lock = crate::common::lock::FileLock::acquire(&style_path());
             let mut data = read_map(&style_path());
             let mut secs = data.get("panel_sections").and_then(|v| v.as_object()).cloned().unwrap_or_default();
             secs.insert(args[1].clone(), json!(is_true(&args[2])));
@@ -1388,6 +1400,7 @@ pub fn run(args: &[String]) -> i32 {
             let aid = args[1].trim();
             let raw_m = args[2].trim().to_ascii_lowercase();
             let mode = if matches!(raw_m.as_str(), "off" | "compact" | "expanded" | "both") { raw_m.as_str() } else { "off" };
+            let _lock = crate::common::lock::FileLock::acquire(&style_path());
             let mut data = read_map(&style_path());
             let mut modes = data.get("ilot_applets_mode").and_then(|v| v.as_object()).cloned().unwrap_or_default();
             modes.insert(aid.into(), json!(mode));
@@ -1398,6 +1411,7 @@ pub fn run(args: &[String]) -> i32 {
         "ilot_applet_move" if args.len() >= 3 => {
             let aid = args[1].trim().to_string();
             let dir = args[2].trim().to_ascii_lowercase();
+            let _lock = crate::common::lock::FileLock::acquire(&style_path());
             let mut data = read_map(&style_path());
             let mut order: Vec<String> = data
                 .get("ilot_applets_order")
@@ -1455,6 +1469,7 @@ pub fn run(args: &[String]) -> i32 {
                 "top-left" | "top-right" | "bottom-left" | "bottom-right" => raw_c,
                 _ => String::new(),
             };
+            let _lock = crate::common::lock::FileLock::acquire(&style_path());
             let mut data = read_map(&style_path());
             let mut corners = data.get("ilot_applets_corner").and_then(|v| v.as_object()).cloned().unwrap_or_default();
             if corner.is_empty() {
@@ -1481,6 +1496,7 @@ pub fn run(args: &[String]) -> i32 {
                 _ => String::new(),
             };
             let idx_target = args.get(3).and_then(|s| s.parse::<isize>().ok());
+            let _lock = crate::common::lock::FileLock::acquire(&style_path());
             let mut data = read_map(&style_path());
             let mut order: Vec<String> = data
                 .get("ilot_applets_order")
@@ -1614,6 +1630,7 @@ pub fn run(args: &[String]) -> i32 {
             sortir(&json!({ "ok": removed, "presets": presets::summarize_presets(&data) }))
         }
         "ilot_applets_reset" => {
+            let _lock = crate::common::lock::FileLock::acquire(&style_path());
             let mut data = read_map(&style_path());
             data.remove("ilot_applets_order");
             data.remove("ilot_applets_corner");
@@ -1648,7 +1665,11 @@ pub fn run(args: &[String]) -> i32 {
                 Err(e) => sortir(&json!({ "ok": false, "message": e.to_string() })),
             }
         }
-        _ => sortir(&get_full_config_state()),
+        _ => {
+            eprintln!("as-core config: action inconnue '{action}'");
+            sortir(&json!({ "ok": false, "error": format!("action inconnue : {action}") }));
+            2
+        }
     }
 }
 

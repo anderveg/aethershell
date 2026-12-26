@@ -47,6 +47,7 @@ pub fn ligne(nom: &str, valeur: &str, action: Option<Value>, alerte: bool) -> Va
     Value::Object(obj)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn presenter(
     mut donnees: Map<String, Value>,
     applet: &str,

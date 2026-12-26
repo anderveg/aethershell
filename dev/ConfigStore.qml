@@ -90,6 +90,7 @@ Scope {
     // réhydratés au démarrage — sinon la caféine repart à « off » à chaque
     // relance alors que style_vars.json dit le contraire.
     property bool caffeineActif: false
+    property bool _caffeineInitDone: false
     property bool widgetsBureauVisibles: true
 
     property var cmdQueue: []
@@ -225,7 +226,15 @@ Scope {
         if (typeof data.idle_suspend_timeout === "number") root.idleSuspendTimeout = data.idle_suspend_timeout
         // Modes d'environnement : on les propage aux singletons qui les affichent.
         // Point unique de réhydratation — au démarrage comme après un profil.
-        if (typeof data.caffeine_actif === "boolean") {
+        if (!root._caffeineInitDone) {
+            root._caffeineInitDone = true
+            root.caffeineActif = false
+            if (data.caffeine_actif === true) {
+                SystemServices.definirCaffeine(false)
+            } else {
+                SystemServices.caffeineActif = false
+            }
+        } else if (typeof data.caffeine_actif === "boolean") {
             root.caffeineActif = data.caffeine_actif
             SystemServices.caffeineActif = data.caffeine_actif
         }

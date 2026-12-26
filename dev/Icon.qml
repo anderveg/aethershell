@@ -143,6 +143,9 @@ Item {
         "history": "\u{F02DA}",         // md-history (historique des notifications)
         "wallet": "\u{F0584}",          // md-wallet (solde d'API, widget DeepSeek)
         "bell": "\u{F009A}",
-        "microphone": "\u{F036C}"       // md-microphone
+        "microphone": "\u{F036C}",      // md-microphone
+        "hexagon": "\u{F02D8}",         // md-hexagon (lanceur)
+        "visibility": "\u{F0208}",      // md-eye
+        "visibility_off": "\u{F0209}"   // md-eye-off
     })
 }

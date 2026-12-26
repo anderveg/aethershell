@@ -420,7 +420,11 @@ fn agir(verbe: &str, genre: &str, noeud: &str, vmid: &str) -> Value {
     let Ok(vmid_num) = vmid.parse::<i64>() else {
         return json!({ "ok": false, "message": "cible invalide" });
     };
-    if !matches!(genre, "lxc" | "qemu") || !VERBES.contains(&verbe) || noeud.is_empty() {
+    let noeud_ok = !noeud.is_empty()
+        && noeud
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'));
+    if !matches!(genre, "lxc" | "qemu") || !VERBES.contains(&verbe) || !noeud_ok {
         return json!({ "ok": false, "message": "cible invalide" });
     }
     let chemin = format!("/nodes/{}/{}/{}/status/{}", noeud, genre, vmid_num, verbe);

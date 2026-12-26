@@ -25,6 +25,7 @@ Scope {
         { id: "usb",            label: "USB",                  icone: "usb" },
         { id: "systeme",        label: "Système",              icone: "cpu" },
         { id: "comptes",        label: "Comptes LLM",          icone: "wallet" },
+        { id: "launcher",       label: "Lanceur",              icone: "hexagon" },
         { id: "ilot_media",     label: "Titre média en cours", icone: "music",   styleKey: "ilot_show_media" },
         { id: "ilot_planka",    label: "Échéance Kanban",      icone: "columns", styleKey: "ilot_show_planka" }
     ]
@@ -48,7 +49,8 @@ Scope {
         "homelab": "speedometer",
         "comptes": "wallet",
         "hermes": "robot",
-        "flotte": "rocket"
+        "flotte": "rocket",
+        "launcher": "hexagon"
     })
 
     function iconFor(applet) {

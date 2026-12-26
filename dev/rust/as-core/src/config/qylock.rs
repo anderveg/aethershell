@@ -268,6 +268,17 @@ fn fetch(name: &str, entries: &[Value], static_only: bool) -> Result<Vec<String>
             Some(r) => r.to_string(),
             None => chemin.to_string(),
         };
+        if std::path::Path::new(&rel).components().any(|c| {
+            matches!(
+                c,
+                std::path::Component::ParentDir
+                    | std::path::Component::RootDir
+                    | std::path::Component::Prefix(_)
+            )
+        }) {
+            echecs.push(format!("{rel}: chemin invalide"));
+            continue;
+        }
         let cible = dest.join(&rel);
         if let Some(parent) = cible.parent() {
             let _ = std::fs::create_dir_all(parent);

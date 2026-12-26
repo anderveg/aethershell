@@ -33,7 +33,6 @@ const WIDGET_TYPES: &[(&str, &str)] = &[
     ("presse_papiers", "Presse-papiers"),
     ("notes", "Notes rapides"),
     ("sticker", "Sticker / Image"),
-    ("deepseek", "DeepSeek"),
     ("ollama", "Ollama Cloud"),
     ("antigravity", "Antigravity"),
     ("comptes", "Quotas IA"),

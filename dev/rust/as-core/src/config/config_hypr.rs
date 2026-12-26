@@ -382,10 +382,8 @@ pub fn apply_shell_blur(style: &Map<String, Value>, widgets: &[Value]) -> bool {
         return false;
     }
     let new_txt = re.replace(&txt, block.as_str()).to_string();
-    if new_txt != txt {
-        if write_text_atomic(&gen_path, &new_txt, 0o644).is_ok() {
-            hyprctl_silent(&["reload"]);
-        }
+    if new_txt != txt && write_text_atomic(&gen_path, &new_txt, 0o644).is_ok() {
+        hyprctl_silent(&["reload"]);
     }
     true
 }
@@ -433,7 +431,26 @@ pub fn filter_clean_modes(avail: &[Value]) -> Vec<String> {
     modes
 }
 
+fn display_cache_path() -> PathBuf {
+    quickshell_cache_dir().join("display_cache.json")
+}
+
+fn invalidate_display_cache() {
+    let _ = fs::remove_file(display_cache_path());
+}
+
 pub fn get_monitors_info() -> Value {
+    let cache_p = display_cache_path();
+    if let Ok(meta) = fs::metadata(&cache_p) {
+        if let Ok(mod_t) = meta.modified() {
+            if mod_t.elapsed().map(|d| d.as_secs() < 5).unwrap_or(false) {
+                let cached = read_json_value(&cache_p);
+                if cached.get("monitors").is_some() {
+                    return cached;
+                }
+            }
+        }
+    }
     let host = get_hostname();
     let prim = get_primary_monitor(&host);
     let mut monitors = Vec::new();
@@ -458,22 +475,32 @@ pub fn get_monitors_info() -> Value {
             }
         }
     }
-    let tz = run_cmd("timedatectl", &["show", "-p", "Timezone", "--value"])
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "Europe/Paris".to_string());
-    let ntp = run_cmd("timedatectl", &["show", "-p", "NTPSynchronized", "--value"])
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim() == "yes")
-        .unwrap_or(false);
+    let mut tz = "Europe/Paris".to_string();
+    let mut ntp = false;
+    if let Some(o) = run_cmd("timedatectl", &["show", "-p", "Timezone", "-p", "NTPSynchronized"]) {
+        let txt = String::from_utf8_lossy(&o.stdout);
+        for line in txt.lines() {
+            if let Some(v) = line.strip_prefix("Timezone=") {
+                let t = v.trim();
+                if !t.is_empty() {
+                    tz = t.to_string();
+                }
+            } else if let Some(v) = line.strip_prefix("NTPSynchronized=") {
+                ntp = v.trim() == "yes";
+            }
+        }
+    }
 
-    json!({
+    let out = json!({
         "hostname": host,
         "is_laptop": is_laptop_system(),
         "monitors": monitors,
         "primary": prim,
         "timezone": tz,
         "ntp": ntp,
-    })
+    });
+    let _ = write_json_atomic(&cache_p, &out, 0o644);
+    out
 }
 
 pub fn set_primary_monitor(output_name: &str) -> bool {
@@ -520,6 +547,7 @@ pub fn set_primary_monitor(output_name: &str) -> bool {
     hyprctl_silent(&["reload"]);
     hyprctl_silent(&["eval", &format!("hl.dsp.focus({{ monitor = \"{output_name}\" }})")]);
     hyprctl_silent(&["eval", "hl.dsp.focus({ workspace = 1 })"]);
+    invalidate_display_cache();
     true
 }
 
@@ -584,7 +612,8 @@ pub fn set_monitor_profile(profile: &str) -> bool {
 
 pub fn set_monitor_mode(output_name: &str, mode_str: &str, scale_str: &str) -> bool {
     let valid_out = Regex::new(r"^[A-Za-z0-9._-]+$").unwrap();
-    if !valid_out.is_match(output_name) {
+    let valid_mode = Regex::new(r"^(?:\d+x\d+(?:@[\d.]+)?|preferred)$").unwrap();
+    if !valid_out.is_match(output_name) || !valid_mode.is_match(mode_str) {
         return false;
     }
     let scale = scale_str.parse::<f64>().unwrap_or(1.0).clamp(0.5, 4.0);
@@ -638,12 +667,21 @@ pub fn set_monitor_mode(output_name: &str, mode_str: &str, scale_str: &str) -> b
             .to_string();
         let _ = write_text_atomic(&hw, &new_txt, 0o644);
     }
+    invalidate_display_cache();
     true
 }
 
 pub fn set_screen_rotation(transform_id: &str) -> bool {
     let t = (transform_id.parse::<i64>().unwrap_or(0)).rem_euclid(4);
-    hyprctl_silent(&["eval", &format!("hl.monitor({{ output = \"eDP-1\", transform = {t} }})")]);
+    let out = get_primary_monitor(&get_hostname());
+    let valid_out = Regex::new(r"^[A-Za-z0-9._-]+$").unwrap();
+    let target = if !out.is_empty() && valid_out.is_match(&out) {
+        out
+    } else {
+        "eDP-1".to_string()
+    };
+    hyprctl_silent(&["eval", &format!("hl.monitor({{ output = \"{target}\", transform = {t} }})")]);
+    invalidate_display_cache();
     true
 }
 

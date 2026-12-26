@@ -322,6 +322,7 @@ struct AideInfo {
     binaire: String,
 }
 
+#[allow(clippy::type_complexity)]
 fn construire(
     apps: &Value,
     entrees: &[DesktopEntry],

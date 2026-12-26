@@ -396,6 +396,7 @@ Item {
                 Loader {
                     id: widgetLoader
                     anchors.centerIn: parent
+                    active: widgetWindow.visible
                     source: {
                         const t = widgetWindow.w.type
                         if (!t) return ""

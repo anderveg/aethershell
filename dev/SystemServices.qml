@@ -33,7 +33,7 @@ QtObject {
     }
 
     property Timer systemInfoTimer: Timer {
-        interval: 10000
+        interval: 30000
         repeat: true
         running: true
         triggeredOnStart: true
@@ -52,8 +52,7 @@ QtObject {
     function definirCaffeine(actif) {
         const v = Boolean(actif)
         root.caffeineActif = v
-        Quickshell.execDetached([Quickshell.shellPath("core/as-core"), "config", "style",
-                                 "caffeine_actif", v ? "true" : "false"])
+        ConfigStore.runCmd(["style", "caffeine_actif", v ? "true" : "false"])
     }
 
     // ── Météo partagée (as-core weather) ─────────────────────────────
@@ -235,8 +234,16 @@ QtObject {
     property bool wifiConnecting: false
     signal wifiConnectFinished(bool ok, string ssid, string message)
     property string _pendingWifiSsid: ""
+    property string _pendingWifiPayload: ""
 
     property Process wifiConnectProc: Process {
+        stdinEnabled: true
+        onStarted: {
+            if (root._pendingWifiPayload !== "") {
+                write(root._pendingWifiPayload)
+                root._pendingWifiPayload = ""
+            }
+        }
         stdout: StdioCollector {
             onStreamFinished: {
                 root.wifiConnecting = false
@@ -261,10 +268,10 @@ QtObject {
     function connectWifi(ssid, pwd) {
         if (!ssid || wifiConnectProc.running) return
         root._pendingWifiSsid = String(ssid)
+        root._pendingWifiPayload = JSON.stringify({ ssid: String(ssid), password: String(pwd || "") }) + "\n"
         root.wifiConnecting = true
         wifiConnectProc.command = [
-            Quickshell.shellPath("core/as-core"), "system-service",
-            "wifi_connect", String(ssid), String(pwd || "")
+            Quickshell.shellPath("core/as-core"), "system-service", "wifi_connect_stdin"
         ]
         wifiConnectProc.running = true
     }

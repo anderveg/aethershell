@@ -59,7 +59,7 @@ fn prune(dir: &Path, garder: usize) {
     if files.len() <= garder {
         return;
     }
-    files.sort_by(|a, b| b.1.cmp(&a.1));
+    files.sort_by_key(|a| std::cmp::Reverse(a.1));
     for (p, _) in files.into_iter().skip(garder) {
         let _ = fs::remove_file(p);
     }
@@ -76,8 +76,8 @@ fn load_bin(path: &Path, expected_w: u32, expected_h: u32) -> Option<Vec<f32>> {
         return None;
     }
     let mut out = Vec::with_capacity(expected_w as usize * expected_h as usize);
-    for chunk in bytes[8..].chunks_exact(4) {
-        out.push(f32::from_le_bytes(chunk.try_into().ok()?));
+    for chunk in bytes[8..].as_chunks::<4>().0 {
+        out.push(f32::from_le_bytes(*chunk));
     }
     Some(out)
 }

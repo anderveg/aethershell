@@ -38,7 +38,7 @@ if ! "$ICI/as-core" hermes-approbations demander \
 fi
 
 # 2. L'action, une fois l'accord obtenu.
-if ssh -o BatchMode=yes -o ConnectTimeout=5 "$CIBLE" \
+if ssh -o BatchMode=yes -o ConnectTimeout=5 -- "$CIBLE" \
        'export XDG_RUNTIME_DIR=/run/user/$(id -u); systemctl --user restart quickshell' 2>/dev/null; then
     echo "barre de $NOM relancée"
     exit 0

@@ -351,13 +351,13 @@ fn get_wifi_networks(rescan: bool) -> Value {
 
 fn connect_wifi(ssid: &str, password: &str) -> Value {
     let res = if !password.is_empty() {
-        run_cmd("nmcli", &["dev", "wifi", "connect", ssid, "password", password])
+        run_cmd("nmcli", &["dev", "wifi", "connect", "--", ssid, "password", password])
     } else {
-        let up = run_cmd("nmcli", &["connection", "up", ssid]);
+        let up = run_cmd("nmcli", &["connection", "up", "--", ssid]);
         if up.as_ref().map(|o| o.status.success()).unwrap_or(false) {
             up
         } else {
-            run_cmd("nmcli", &["dev", "wifi", "connect", ssid])
+            run_cmd("nmcli", &["dev", "wifi", "connect", "--", ssid])
         }
     };
     let lang = crate::common::i18n::active_lang();
@@ -453,6 +453,18 @@ pub fn run(args: &[String]) -> i32 {
         "wifi_connect" if args.len() > 1 => {
             let ssid = &args[1];
             let pwd = args.get(2).map(|s| s.as_str()).unwrap_or("");
+            sortir(&connect_wifi(ssid, pwd))
+        }
+        "wifi_connect_stdin" => {
+            use std::io::BufRead;
+            let mut line = String::new();
+            let _ = std::io::BufReader::new(std::io::stdin()).read_line(&mut line);
+            let parsed: Value = serde_json::from_str(line.trim()).unwrap_or(Value::Null);
+            let ssid = parsed.get("ssid").and_then(|v| v.as_str()).unwrap_or("");
+            let pwd = parsed.get("password").and_then(|v| v.as_str()).unwrap_or("");
+            if ssid.is_empty() {
+                return sortir(&json!({ "success": false, "ssid": "", "message": "SSID vide" }));
+            }
             sortir(&connect_wifi(ssid, pwd))
         }
         "limit" => {

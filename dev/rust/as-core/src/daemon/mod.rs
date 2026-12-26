@@ -30,7 +30,7 @@ pub fn run_daemon(args: &[String]) -> i32 {
     loop {
         let start = Instant::now();
         let sys = systeme::analyser(&empty_opts, true, false);
-        if tour % 8 == 0 || last_net.is_null() {
+        if tour.is_multiple_of(8) || last_net.is_null() {
             last_net = reseau::analyser(false);
         }
         tour = tour.wrapping_add(1);

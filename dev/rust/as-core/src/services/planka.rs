@@ -301,6 +301,7 @@ fn val_id(v: &Value) -> String {
     }
 }
 
+#[allow(clippy::type_complexity)]
 fn pick_board(cfg: &PlankaCfg, requested_board_id: Option<&str>) -> Result<(Vec<Value>, Vec<Value>, Option<Value>), String> {
     let proj_resp = api_request(cfg, "GET", "/api/projects", None)?;
     let projects = proj_resp
@@ -341,7 +342,7 @@ fn pick_board(cfg: &PlankaCfg, requested_board_id: Option<&str>) -> Result<(Vec<
     let target_id = requested_board_id
         .map(|s| s.to_string())
         .filter(|s| !s.is_empty())
-        .or_else(|| if active.is_empty() { None } else { Some(active) })
+        .or(if active.is_empty() { None } else { Some(active) })
         .or_else(|| cfg.default_board_id.clone());
 
     if let Some(tid) = target_id {

@@ -778,12 +778,20 @@ fn contenu(texte: &str, limite: usize) -> (Vec<Value>, bool) {
         exclus_str
     );
 
+    let pre_sh = core_dir().join("texte_doc.sh");
     let pre_py = core_dir().join("texte_doc.py");
-    let commande = if pre_py.is_file() {
+    let pre_bin = if pre_sh.is_file() {
+        Some(pre_sh)
+    } else if pre_py.is_file() {
+        Some(pre_py)
+    } else {
+        None
+    };
+    let commande = if let Some(pre) = pre_bin {
         let doc_globs = "-g '*.pdf' -g '*.docx' -g '*.odt' -g '*.odp'";
         let pre_opt = format!(
             "--pre {} --pre-glob '*.pdf' --pre-glob '*.docx' --pre-glob '*.odt' --pre-glob '*.odp'",
-            shlex_quote(&pre_py.to_string_lossy())
+            shlex_quote(&pre.to_string_lossy())
         );
         format!(
             "{{ {} {} {} {} 2>/dev/null | head -c 300000 ; echo '' ; {} -g '!*.pdf' -g '!*.docx' -g '!*.odt' -g '!*.odp' {} 2>/dev/null | head -c 300000 ; }}",
@@ -1432,7 +1440,7 @@ fn signets(texte: &str, limite: usize) -> Vec<Value> {
             }
         }
     }
-    cands.sort_by(|a, b| b.0.cmp(&a.0));
+    cands.sort_by_key(|a| std::cmp::Reverse(a.0));
     let Some((_, base)) = cands.first() else {
         return vec![resultat(
             "signet",

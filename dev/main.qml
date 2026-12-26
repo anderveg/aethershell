@@ -724,6 +724,14 @@ Item {
         }
     }
 
+    Connections {
+        target: Hyprland.toplevels
+        enabled: Theme.overviewVisible
+        function onValuesChanged() {
+            overviewRefreshTimer.restart()
+        }
+    }
+
     FullscreenOverlay {
         id: overviewWindow
         screen: topBarWindow.screen

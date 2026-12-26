@@ -198,8 +198,8 @@ fn load_or_compute_depth(wall_path: &Path) -> Option<(Vec<f32>, u32, u32, u32, u
             let ch = u32::from_le_bytes(bytes[4..8].try_into().ok()?);
             if cw == ml && ch == mh {
                 let mut out = Vec::with_capacity(ml as usize * mh as usize);
-                for chunk in bytes[8..].chunks_exact(4) {
-                    out.push(f32::from_le_bytes(chunk.try_into().ok()?));
+                for chunk in bytes[8..].as_chunks::<4>().0 {
+                    out.push(f32::from_le_bytes(*chunk));
                 }
                 return Some((out, ml, mh, orig_w, orig_h));
             }
@@ -630,7 +630,7 @@ fn cleanup_old_cache(max_files: usize) {
     if files.len() <= max_files {
         return;
     }
-    files.sort_by(|a, b| b.1.cmp(&a.1));
+    files.sort_by_key(|a| std::cmp::Reverse(a.1));
     for (old, _) in files.into_iter().skip(max_files) {
         let _ = fs::remove_file(old);
     }

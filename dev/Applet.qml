@@ -492,8 +492,7 @@ Item {
         // En mode îlot dynamique, la météo s'étend directement dans l'îlot sauf
         // si l'applet météo a été sorti dans un coin.
         visible: root.ouvert && !root.popupExterne && !root.estQml
-                 && !(Theme.barStyle === "island" && root.appletId === "meteo"
-                      && Theme.ilotAppletCornerFor("meteo") === "")
+                 && !(Theme.barStyle === "island" && root.appletId === "meteo")
 
         Rectangle {
             anchors.fill: parent
@@ -576,8 +575,7 @@ Item {
     HyprlandFocusGrab {
         // Rien à saisir ici : le popup externe a déjà son propre attrapeur (et la météo en mode îlot aussi).
         active: root.ouvert && !root.popupExterne && root.pretGrab && !root.estQml
-                && !(Theme.barStyle === "island" && root.appletId === "meteo"
-                     && Theme.ilotAppletCornerFor("meteo") === "")
+                && !(Theme.barStyle === "island" && root.appletId === "meteo")
         // La barre fait partie du grab (voir `Theme.fenetresGrab`).
         windows: Theme.fenetresGrab(fenetre, root)
         onCleared: {

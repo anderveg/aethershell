@@ -52,10 +52,33 @@ pub fn sha256_file(path: &Path) -> Result<String, String> {
 }
 
 pub fn modele_valide() -> bool {
+    static CACHE: std::sync::Mutex<Option<(u64, u64, bool)>> = std::sync::Mutex::new(None);
     let p = model_path();
-    fs::metadata(&p)
-        .map(|m| m.is_file() && m.len() == MODEL_SIZE)
-        .unwrap_or(false)
+    let Ok(meta) = fs::metadata(&p) else {
+        return false;
+    };
+    if !meta.is_file() || meta.len() != MODEL_SIZE {
+        return false;
+    }
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let len = meta.len();
+    if let Ok(guard) = CACHE.lock() {
+        if let Some((cm, cl, valid)) = *guard {
+            if cm == mtime && cl == len {
+                return valid;
+            }
+        }
+    }
+    let valid = sha256_file(&p).ok().as_deref() == Some(MODEL_SHA256);
+    if let Ok(mut guard) = CACHE.lock() {
+        *guard = Some((mtime, len, valid));
+    }
+    valid
 }
 
 pub fn birefnet_valide() -> bool {

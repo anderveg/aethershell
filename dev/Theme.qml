@@ -484,7 +484,6 @@ QtObject {
             return { tab: 0, sysTarget: "", side: "" }
         case "notifications":
         case "applet:todo":
-        case "applet:meteo":
             return { tab: 1, sysTarget: "", side: "" }
         case "calendar":
         case "applet:horloge":
@@ -520,6 +519,14 @@ QtObject {
                     islandPanelOpen = true
                 }
                 return
+            }
+            if (activePopup !== name) {
+                islandPanelOpen = false
+                wallpaperPickerOpen = false
+                themePickerOpen = false
+                islandLauncherOpen = false
+                islandNotesOpen = false
+                islandLiveActivityOpen = false
             }
         }
         activePopup = (activePopup === name) ? "" : name
@@ -699,7 +706,6 @@ QtObject {
         if (typeof data.bar_left === "boolean") root.barLeftVisible = data.bar_left
         if (typeof data.bar_right === "boolean") root.barRightVisible = data.bar_right
         if (typeof data.launcher_position === "string" && data.launcher_position.length > 0) root.launcherPosition = data.launcher_position
-        if (Array.isArray(data.widgets)) root.widgets = data.widgets
         if (typeof data.cheatsheet_opacity === "number") root.cheatsheetOpacity = Math.max(0.2, Math.min(1.0, data.cheatsheet_opacity))
         if (typeof data.primary_monitor === "string") root.primaryMonitor = data.primary_monitor
         if (typeof data.wallpaper_dir === "string" && data.wallpaper_dir.length > 0) root.wallpaperDir = data.wallpaper_dir

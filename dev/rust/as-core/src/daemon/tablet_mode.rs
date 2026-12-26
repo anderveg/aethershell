@@ -113,7 +113,7 @@ pub fn ensure_wayland_hypr_env() {
                     }
                 })
                 .collect();
-            entries.sort_by(|a, b| b.0.cmp(&a.0));
+            entries.sort_by_key(|a| std::cmp::Reverse(a.0));
             if let Some((_, sig)) = entries.first() {
                 env::set_var("HYPRLAND_INSTANCE_SIGNATURE", sig);
             }

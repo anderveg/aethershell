@@ -66,21 +66,16 @@ fn sha1_hex10(data: &[u8]) -> String {
     }
     msg.extend_from_slice(&bit_len.to_be_bytes());
 
-    for chunk in msg.chunks_exact(64) {
+    for chunk in msg.as_chunks::<64>().0 {
         let mut w = [0u32; 80];
-        for i in 0..16 {
-            w[i] = u32::from_be_bytes([
-                chunk[i * 4],
-                chunk[i * 4 + 1],
-                chunk[i * 4 + 2],
-                chunk[i * 4 + 3],
-            ]);
+        for (slot, word_bytes) in w[..16].iter_mut().zip(chunk.as_chunks::<4>().0) {
+            *slot = u32::from_be_bytes(*word_bytes);
         }
         for i in 16..80 {
             w[i] = (w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1);
         }
         let (mut a, mut b, mut c, mut d, mut e) = (h[0], h[1], h[2], h[3], h[4]);
-        for i in 0..80 {
+        for (i, &wi) in w.iter().enumerate() {
             let (f, k) = match i {
                 0..=19 => ((b & c) | ((!b) & d), 0x5A827999),
                 20..=39 => (b ^ c ^ d, 0x6ED9EBA1),
@@ -92,7 +87,7 @@ fn sha1_hex10(data: &[u8]) -> String {
                 .wrapping_add(f)
                 .wrapping_add(e)
                 .wrapping_add(k)
-                .wrapping_add(w[i]);
+                .wrapping_add(wi);
             e = d;
             d = c;
             c = b.rotate_left(30);
@@ -272,8 +267,14 @@ fn declencher_worker(identifiant: Option<&str>) {
 
 // ── analyse d'un fichier ──────────────────────────────────────────────────────
 
+fn item_regex() -> &'static Regex {
+    static RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"^([ \t]*)- \[([ xX])\] (.*)$").unwrap())
+}
+
 fn titre_brut(reste: &str) -> String {
-    let re = Regex::new(r"\*\*(.+?)\*\*").unwrap();
+    static RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    let re = RE.get_or_init(|| Regex::new(r"\*\*(.+?)\*\*").unwrap());
     re.replace_all(reste, "$1").trim().to_string()
 }
 
@@ -286,9 +287,11 @@ fn lire_fichier(chemin: &str, nom: &str) -> Vec<Map<String, Value>> {
     let Ok(contenu) = fs::read_to_string(chemin) else {
         return vec![];
     };
-    let item_re = Regex::new(r"^([ \t]*)- \[([ xX])\] (.*)$").unwrap();
-    let sec_re = Regex::new(r"^#{2,3} (.+)$").unwrap();
-    let date_re = Regex::new(r"fait le (\d{4}-\d{2}-\d{2})").unwrap();
+    static SEC_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    static DATE_RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    let item_re = item_regex();
+    let sec_re = SEC_RE.get_or_init(|| Regex::new(r"^#{2,3} (.+)$").unwrap());
+    let date_re = DATE_RE.get_or_init(|| Regex::new(r"fait le (\d{4}-\d{2}-\d{2})").unwrap());
 
     let mut items = Vec::new();
     let mut section = String::new();
@@ -411,7 +414,7 @@ fn trouver(ident: &str) -> Option<Map<String, Value>> {
 
 // ── la file des demandes ──────────────────────────────────────────────────────
 
-fn appliquer_bail(demandes: &mut Vec<Map<String, Value>>) -> bool {
+fn appliquer_bail(demandes: &mut [Map<String, Value>]) -> bool {
     let maintenant = unsafe { libc::time(std::ptr::null_mut()) } as i64;
     let mut reprises = false;
     for d in demandes.iter_mut() {
@@ -477,7 +480,7 @@ fn demande_by_id(ident: &str) -> Option<Map<String, Value>> {
 // ── écriture dans le fichier ──────────────────────────────────────────────────
 
 fn retirer_alerte(lignes: &mut Vec<String>, numero: usize) {
-    let item_re = Regex::new(r"^([ \t]*)- \[([ xX])\] (.*)$").unwrap();
+    let item_re = item_regex();
     let suivant = numero + 1;
     while suivant < lignes.len() {
         let l = &lignes[suivant];
@@ -530,7 +533,7 @@ where
     if lignes.is_empty() && !contenu.is_empty() {
         lignes.push(contenu.clone());
     }
-    let item_re = Regex::new(r"^([ \t]*)- \[([ xX])\] (.*)$").unwrap();
+    let item_re = item_regex();
 
     let mut cible: Option<(usize, String, String)> = None;
     for (num, ligne) in lignes.iter().enumerate() {
@@ -640,7 +643,8 @@ pub fn fait(ident: &str, date: Option<&str>) -> (bool, String) {
 
     let ok = reecrire(&fichier, ident, |_ligne, indent, reste, lignes, numero| {
         retirer_alerte(lignes, numero);
-        let re = Regex::new(r"\s*✓ fait le \d{4}-\d{2}-\d{2}\s*$").unwrap();
+        static RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+        let re = RE.get_or_init(|| Regex::new(r"\s*✓ fait le \d{4}-\d{2}-\d{2}\s*$").unwrap());
         let titre_propre = re.replace(reste, "").trim_end().to_string();
         Some(format!("{}- [x] {} ✓ fait le {}", indent, titre_propre, le_jour_c))
     });
@@ -726,8 +730,7 @@ pub fn prendre(ident: &str, notifier: bool) -> (bool, String) {
 fn ajouter(titre_in: &str, detail: &str, fichier_nom: Option<&str>) -> (bool, String) {
     let titre = titre_in
         .trim()
-        .replace('\r', " ")
-        .replace('\n', " ");
+        .replace(['\r', '\n'], " ");
     if titre.is_empty() {
         return (false, "titre vide".to_string());
     }
@@ -1092,7 +1095,7 @@ fn propositions_depuis(debut: SystemTime) -> Vec<PathBuf> {
             }
         }
     }
-    sorties.sort_by(|a, b| b.0.cmp(&a.0));
+    sorties.sort_by_key(|a| std::cmp::Reverse(a.0));
     sorties.into_iter().map(|(_, p)| p).collect()
 }
 

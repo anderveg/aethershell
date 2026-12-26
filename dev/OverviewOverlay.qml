@@ -201,7 +201,7 @@ FocusScope {
         }
         const wsName = (c.workspace && c.workspace.name) ? String(c.workspace.name) : ""
         const wsId = (c.workspace && c.workspace.id !== undefined) ? Number(c.workspace.id) : 0
-        if (Hyprland.usingLua) {
+        if (Hyprland.usingLua !== false) {
             if (wsName === "special:scratchpad") {
                 Hyprland.dispatch('hl.dsp.focus({ window = "address:' + addr + '" })')
             } else if (wsId > 0) {
@@ -227,7 +227,7 @@ FocusScope {
     function closeWindow(c) {
         if (!c || !c.address) return
         const addr = String(c.address)
-        if (Hyprland.usingLua) {
+        if (Hyprland.usingLua !== false) {
             Hyprland.dispatch('hl.dsp.window.close({ window = "address:' + addr + '" })')
         } else {
             Hyprland.dispatch("closewindow address:" + addr)
@@ -298,24 +298,6 @@ FocusScope {
         interval: 80
         repeat: false
         onTriggered: root.refreshRequested()
-    }
-
-    Connections {
-        target: Hyprland
-        function onRawEvent(event) {
-            const n = event ? event.name : ""
-            if (n === "openwindow" || n === "closewindow" || n === "movewindow" || n === "movewindowv2"
-                    || n === "windowtitlev2" || n === "changefloatingmode" || n === "fullscreen") {
-                refreshDelay.restart()
-            }
-        }
-    }
-
-    Connections {
-        target: Hyprland.toplevels
-        function onValuesChanged() {
-            refreshDelay.restart()
-        }
     }
 
     Keys.onEscapePressed: root.closeRequested()

@@ -225,10 +225,12 @@ Item {
         }
         onExited: code => {
             let motif = ""
-            try {
-                const d = JSON.parse(actionProc.sortie)
-                if (d && d.error) motif = String(d.error)
-            } catch (e) { console.warn("IslandTabControles.qml:", e) }
+            if (actionProc.sortie !== "") {
+                try {
+                    const d = JSON.parse(actionProc.sortie)
+                    if (d && d.error) motif = String(d.error)
+                } catch (e) { console.warn("IslandTabControles.qml:", e) }
+            }
             if (code !== 0 && motif !== "") {
                 Quickshell.execDetached(["notify-send", "-a", "AetherShell", "-u", "normal", "Réglage non appliqué", motif])
             }

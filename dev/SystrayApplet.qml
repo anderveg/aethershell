@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -19,6 +21,14 @@ Item {
 
     implicitWidth: rangee.implicitWidth
     implicitHeight: rangee.implicitHeight
+
+    readonly property bool majAppletActif: {
+        const _ = ShellState.barAppletsRev + Theme.ilotAppletsRev
+        if (Theme.barStyle === "island") {
+            return Theme.ilotAppletModeFor("maj") !== "off"
+        }
+        return Boolean(ShellState.barAppletsActifs && ShellState.barAppletsActifs["maj"])
+    }
 
     // Menu contextuel des items du systray, rendu maison.
     TrayMenu {
@@ -79,12 +89,21 @@ Item {
                         readonly property string iconSource: itemIcon !== ""
                             ? itemIcon
                             : (trayDelegate.modelData.icon ? String(trayDelegate.modelData.icon) : "")
+                        readonly property bool estArchUpdate: {
+                            const idStr = String(trayDelegate.modelData.id || "").toLowerCase()
+                            const titleStr = String(trayDelegate.modelData.title || "").toLowerCase()
+                            return idStr.indexOf("arch-update") >= 0
+                                || idStr.indexOf("arch_update") >= 0
+                                || titleStr.indexOf("arch-update") >= 0
+                                || titleStr.indexOf("arch_update") >= 0
+                        }
+                        readonly property bool masqueParAppletMaj: root.majAppletActif && estArchUpdate
 
                         width: 24
                         height: 24
                         radius: Theme.globalRadius
                         color: trayMa.containsMouse ? Theme.surfaceVariant : "transparent"
-                        visible: iconSource !== ""
+                        visible: iconSource !== "" && !masqueParAppletMaj
 
                         Image {
                             id: trayIconImg
