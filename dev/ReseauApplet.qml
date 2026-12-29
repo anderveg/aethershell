@@ -91,6 +91,10 @@ Item {
                 root.connectingStatus = "✓ Connecté à " + ssid
                 root.expandedSsid = ""
             } else {
+                const net = root.wifiNetworks.find(n => String(n.ssid || "") === ssid)
+                if (!net || Boolean(net.secured)) {
+                    root.expandedSsid = ssid
+                }
                 root.connectingStatus = "✕ Échec : " + (msg || "Mot de passe incorrect")
             }
         }
@@ -395,7 +399,7 @@ Item {
                                 // Inline Password Box directly underneath the clicked network
                                 Rectangle {
                                     id: inlinePassBox
-                                    visible: netItemCol.isExpanded && !Boolean(netItemCol.modelData.known)
+                                    visible: netItemCol.isExpanded
                                     width: parent.width
                                     height: visible ? 44 : 0
                                     color: Theme.surfaceVariant
@@ -765,8 +769,15 @@ Item {
 
     property bool pretGrab: false
     onOuvertChanged: {
-        if (root.ouvert) { root.scanWifi(false); root.lireBluetooth(); delaiGrab.restart() }
-        else root.pretGrab = false
+        if (root.ouvert) {
+            root.scanWifi(false)
+            root.lireBluetooth()
+            delaiGrab.restart()
+        } else {
+            root.pretGrab = false
+            root.expandedSsid = ""
+            if (!root.connectingBusy) root.connectingStatus = ""
+        }
     }
     Timer {
         id: delaiGrab

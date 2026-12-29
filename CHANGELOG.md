@@ -2,6 +2,13 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/).
 
+## [0.4.11.1] — 2026-12-29
+
+### Corrigé
+- **Connexion Wi-Fi `nmcli`** (`daemon/system_service.rs`) : retrait du séparateur `--` invalide sur `nmcli dev wifi connect` et `nmcli connection up` (remplacé par `connection up id <ssid>`), suppression préalable des profils Wi-Fi existants pour le même SSID lorsqu'une nouvelle clé est fournie (évite la réutilisation d'un profil obsolète ou sans secret avec « Des secrets étaient requis ») et extraction de la ligne d'erreur utile (`clean_nmcli_error`).
+- **Liste des réseaux Wi-Fi** (`daemon/system_service.rs`, `ReseauApplet.qml`, `IslandTabSysteme.qml`) : ajout du booléen `secured` (rétablit les icônes cadenas et l'ouverture du champ mot de passe + scan QR Wi-Fi), déduplication par SSID priorisant le BSSID connecté (`in_use`) puis le meilleur signal (points d'accès bibande), ajout de `--rescan no` sur `nmcli dev wifi list`, ouverture automatique du champ clé en cas d'échec sur un réseau protégé, nettoyage de l'état à la fermeture du popup et retour à la ligne des messages d'erreur dans l'îlot.
+- **État radio Wi-Fi & verrou de connexion** (`SystemServices.qml`) : exécution de `nmcli radio wifi` avec `LC_ALL=C` (compatibilité locales non anglophones) et garde `onExited` sur `wifiConnectProc`.
+
 ## [0.4.11.0] — 2026-12-26
 
 ### Ajouté

@@ -159,7 +159,7 @@ QtObject {
     property bool qrWifiAvailable: false
 
     property Process wifiCheckProc: Process {
-        command: ["nmcli", "radio", "wifi"]
+        command: ["env", "LC_ALL=C", "nmcli", "radio", "wifi"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const s = text.trim().toLowerCase()
@@ -263,6 +263,7 @@ QtObject {
                 root.wifiConnectFinished(ok, ssid, msg)
             }
         }
+        onExited: root.wifiConnecting = false
     }
 
     function connectWifi(ssid, pwd) {

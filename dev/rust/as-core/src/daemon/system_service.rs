@@ -4,7 +4,8 @@ use crate::common::paths::{hostname, runtime_dir};
 use glob::glob;
 use regex::Regex;
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::hash_map::Entry;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
@@ -57,7 +58,10 @@ fn get_charge_limit_info() -> (bool, i64, &'static str) {
 /// renvoyait `0` et faisait afficher l'icône « déconnecté » alors que la
 /// session était bien liée au réseau.
 fn read_nmcli_wifi_signal() -> Option<i64> {
-    let out = run_cmd_stdout("nmcli", &["-t", "-f", "IN-USE,SIGNAL", "dev", "wifi"])?;
+    let out = run_cmd_stdout(
+        "nmcli",
+        &["-t", "-f", "IN-USE,SIGNAL", "dev", "wifi", "list", "--rescan", "no"],
+    )?;
     for line in out.lines() {
         let Some((drapeau, sig)) = line.split_once(':') else { continue };
         // IN-USE vaut « * » pour le réseau courant, quel que soit la locale.
@@ -311,6 +315,71 @@ fn known_wifi_profiles() -> HashSet<String> {
     set
 }
 
+fn parse_wifi_networks(out: &str, known: &HashSet<String>) -> Vec<Value> {
+    // Déduplication par SSID : sur un point d'accès bibande (2,4 / 5 / 6 GHz),
+    // le BSSID connecté (`*`) peut apparaître après une autre bande de même SSID.
+    // On privilégie toujours l'entrée active (`in_use`), sinon le meilleur signal.
+    let mut by_ssid: HashMap<String, (bool, i64, String)> = HashMap::new();
+    for line in out.lines() {
+        let parts = split_nmcli_escaped(line);
+        if parts.len() < 4 {
+            continue;
+        }
+        let in_use = parts[0].trim() == "*";
+        let ssid = parts[1].trim().to_string();
+        if ssid.is_empty() {
+            continue;
+        }
+        let signal = parts[2].trim().parse::<i64>().unwrap_or(0);
+        let sec = parts[3].trim().to_string();
+
+        match by_ssid.entry(ssid) {
+            Entry::Occupied(mut e) => {
+                let (cur_use, cur_sig, cur_sec) = e.get_mut();
+                let better = (in_use && !*cur_use) || (in_use == *cur_use && signal > *cur_sig);
+                if better {
+                    *cur_use = in_use;
+                    *cur_sig = signal;
+                    if !sec.is_empty() {
+                        *cur_sec = sec;
+                    }
+                } else if (cur_sec.is_empty() || cur_sec.as_str() == "--")
+                    && !sec.is_empty()
+                    && sec.as_str() != "--"
+                {
+                    *cur_sec = sec;
+                }
+            }
+            Entry::Vacant(e) => {
+                e.insert((in_use, signal, sec));
+            }
+        }
+    }
+
+    let mut list: Vec<(bool, i64, String, Value)> = by_ssid
+        .into_iter()
+        .map(|(ssid, (in_use, signal, sec))| {
+            let secured = !sec.is_empty() && sec.as_str() != "--";
+            let is_known = in_use || known.contains(&ssid);
+            let val = json!({
+                "ssid": &ssid,
+                "signal": signal,
+                "security": sec,
+                "secured": secured,
+                "in_use": in_use,
+                "known": is_known,
+            });
+            (in_use, signal, ssid, val)
+        })
+        .collect();
+    list.sort_by(|a, b| {
+        b.0.cmp(&a.0)
+            .then_with(|| b.1.cmp(&a.1))
+            .then_with(|| a.2.cmp(&b.2))
+    });
+    list.into_iter().map(|(_, _, _, v)| v).collect()
+}
+
 fn get_wifi_networks(rescan: bool) -> Value {
     if rescan {
         let _ = run_cmd("nmcli", &["dev", "wifi", "rescan"]);
@@ -318,46 +387,80 @@ fn get_wifi_networks(rescan: bool) -> Value {
     let known = known_wifi_profiles();
     let Some(out) = run_cmd_stdout(
         "nmcli",
-        &["-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "dev", "wifi", "list"],
+        &[
+            "-t",
+            "-f",
+            "IN-USE,SSID,SIGNAL,SECURITY",
+            "dev",
+            "wifi",
+            "list",
+            "--rescan",
+            "no",
+        ],
     ) else {
         return json!([]);
     };
-    let mut list: Vec<(bool, i64, Value)> = Vec::new();
-    let mut seen = HashSet::new();
+    Value::Array(parse_wifi_networks(&out, &known))
+}
+
+fn wifi_profile_uuids_for_ssid(ssid: &str) -> Vec<String> {
+    let mut uuids = Vec::new();
+    let Some(out) = run_cmd_stdout("nmcli", &["-t", "-f", "UUID,NAME,TYPE", "connection", "show"]) else {
+        return uuids;
+    };
     for line in out.lines() {
         let parts = split_nmcli_escaped(line);
-        if parts.len() < 4 { continue; }
-        let in_use = parts[0].trim() == "*";
-        let ssid = parts[1].trim().to_string();
-        if ssid.is_empty() || !seen.insert(ssid.clone()) { continue; }
-        let signal = parts[2].trim().parse::<i64>().unwrap_or(0);
-        let sec = parts[3].trim().to_string();
-        let is_known = in_use || known.contains(&ssid);
-        list.push((
-            in_use,
-            signal,
-            json!({
-                "ssid": ssid,
-                "signal": signal,
-                "security": sec,
-                "in_use": in_use,
-                "known": is_known,
-            }),
-        ));
+        if parts.len() < 3 || parts[2].trim() != "802-11-wireless" {
+            continue;
+        }
+        let uuid = parts[0].trim();
+        let name = parts[1].trim();
+        if uuid.is_empty() {
+            continue;
+        }
+        let matches = name == ssid
+            || run_cmd_stdout(
+                "nmcli",
+                &["-g", "802-11-wireless.ssid", "connection", "show", "uuid", uuid],
+            )
+            .map(|s| s.trim() == ssid)
+            .unwrap_or(false);
+        if matches {
+            uuids.push(uuid.to_string());
+        }
     }
-    list.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
-    Value::Array(list.into_iter().map(|(_, _, v)| v).collect())
+    uuids
+}
+
+fn clean_nmcli_error(raw: &str) -> String {
+    let lines: Vec<&str> = raw
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    if let Some(err_line) = lines.iter().copied().rev().find(|l| {
+        let lower = l.to_ascii_lowercase();
+        lower.starts_with("error:") || lower.starts_with("erreur")
+    }) {
+        return err_line.to_string();
+    }
+    lines.last().copied().unwrap_or("").to_string()
 }
 
 fn connect_wifi(ssid: &str, password: &str) -> Value {
     let res = if !password.is_empty() {
-        run_cmd("nmcli", &["dev", "wifi", "connect", "--", ssid, "password", password])
+        // Si un profil obsolète ou sans secret existe déjà pour ce SSID,
+        // `nmcli dev wifi connect` le réutilise en ignorant le mot de passe fourni.
+        for uuid in wifi_profile_uuids_for_ssid(ssid) {
+            let _ = run_cmd("nmcli", &["connection", "delete", "uuid", &uuid]);
+        }
+        run_cmd("nmcli", &["dev", "wifi", "connect", ssid, "password", password])
     } else {
-        let up = run_cmd("nmcli", &["connection", "up", "--", ssid]);
+        let up = run_cmd("nmcli", &["connection", "up", "id", ssid]);
         if up.as_ref().map(|o| o.status.success()).unwrap_or(false) {
             up
         } else {
-            run_cmd("nmcli", &["dev", "wifi", "connect", "--", ssid])
+            run_cmd("nmcli", &["dev", "wifi", "connect", ssid])
         }
     };
     let lang = crate::common::i18n::active_lang();
@@ -369,11 +472,12 @@ fn connect_wifi(ssid: &str, password: &str) -> Value {
         }),
         Some(o) => {
             let msg = String::from_utf8_lossy(&o.stderr).trim().to_string();
-            let err = if msg.is_empty() {
+            let raw = if msg.is_empty() {
                 String::from_utf8_lossy(&o.stdout).trim().to_string()
             } else {
                 msg
             };
+            let err = clean_nmcli_error(&raw);
             let fallback = crate::common::i18n::tr(lang, "Échec de connexion", "Connection failed", "Error de conexión", "Verbindung fehlgeschlagen");
             json!({ "success": false, "ssid": ssid, "message": if err.is_empty() { fallback.to_string() } else { err } })
         }
@@ -520,5 +624,49 @@ mod tests {
         assert_eq!(trouve, Some(b.as_str()), "le non-exécutable doit être ignoré");
         assert_eq!(choisir_helper(&[a.as_str()]), None);
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn parse_wifi_networks_dedup_et_secured() {
+        let out = [
+            " :Freebox-5F5881:87:WPA2",
+            "*:Freebox-5F5881:74:WPA2",
+            " :Pixel7a:92:WPA2 WPA3",
+            " :CafeOpen:60:--",
+            " :Guest:50:",
+        ]
+        .join("\n");
+        let mut known = HashSet::new();
+        known.insert("Freebox-5F5881".to_string());
+
+        let nets = parse_wifi_networks(&out, &known);
+        assert_eq!(nets.len(), 4);
+
+        assert_eq!(nets[0]["ssid"], "Freebox-5F5881");
+        assert_eq!(nets[0]["in_use"], true);
+        assert_eq!(nets[0]["signal"], 74);
+        assert_eq!(nets[0]["secured"], true);
+        assert_eq!(nets[0]["known"], true);
+
+        assert_eq!(nets[1]["ssid"], "Pixel7a");
+        assert_eq!(nets[1]["in_use"], false);
+        assert_eq!(nets[1]["secured"], true);
+        assert_eq!(nets[1]["known"], false);
+
+        assert_eq!(nets[2]["ssid"], "CafeOpen");
+        assert_eq!(nets[2]["secured"], false);
+
+        assert_eq!(nets[3]["ssid"], "Guest");
+        assert_eq!(nets[3]["secured"], false);
+    }
+
+    #[test]
+    fn clean_nmcli_error_extrait_ligne_erreur() {
+        let multi = "Avertissement : le mot de passe pour « 802-11-wireless-security.psk » n'est pas indiqué\nError: Connection activation failed: Des secrets étaient requis, mais aucun n'a été fourni.";
+        assert_eq!(
+            clean_nmcli_error(multi),
+            "Error: Connection activation failed: Des secrets étaient requis, mais aucun n'a été fourni."
+        );
+        assert_eq!(clean_nmcli_error("  Mot de passe invalide  "), "Mot de passe invalide");
     }
 }

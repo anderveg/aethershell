@@ -72,13 +72,13 @@ Item {
                 wifiPassInput.text = ""
             } else {
                 const net = root.wifiNetworks.find(n => String(n.ssid || "") === ssid)
-                const isKnown = Boolean(net && net.known)
-                if (!isKnown) {
+                const isSecured = !net || Boolean(net.secured)
+                if (isSecured) {
                     root.passwordSsid = ssid
                     Theme.islandNeedsKeyboard = true
                     wifiPassInput.forceActiveFocus()
                 }
-                root.wifiStatusMsg = msg || (isKnown ? "Échec de connexion" : "Clé requise ou échec de connexion")
+                root.wifiStatusMsg = msg || (isSecured ? "Clé requise ou échec de connexion" : "Échec de connexion")
             }
         }
     }
@@ -796,6 +796,8 @@ Item {
                     font.family: Theme.fontUi
                     font.pixelSize: 10
                     color: root.wifiConnecting ? Theme.accent : Theme.error
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
                     elide: Text.ElideRight
                 }
 
