@@ -1265,6 +1265,7 @@ pub fn run(args: &[String]) -> i32 {
         "sync_generated" => {
             sync_programs_lua(&read_map(&app_vars_path()));
             sync_autostart_lua(&get_autostart());
+            apply_shell_blur(&read_map(&style_path()), &load_widgets_vec());
             sortir(&json!({ "ok": true }))
         }
         "app_set" if args.len() >= 3 => {

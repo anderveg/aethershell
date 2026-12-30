@@ -21,6 +21,7 @@ pub const SHELL_BLUR_NAMESPACES: &[&str] = &[
     "shell-ilot-coin-bottom-right",
     "shell-osd",
     "shell-config",
+    "shell-classic-island-panel",
     "shell-onboarding",
     "shell-spotlight",
     "shell-spotlight-rest",
