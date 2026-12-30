@@ -180,6 +180,18 @@ export WAYLAND_DISPLAY="$socket"
 # systemd --user n'exporte pas toujours XDG_SESSION_TYPE : certains wrappers
 # Flatpak (ex. VSCodium) le testent explicitement et retombent sur X11 sinon.
 export XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-wayland}"
+# Icônes exportées par les applications Flatpak (systray / lanceur) :
+# systemd --user n'hérite pas toujours de /etc/profile.d/flatpak.sh sous Hyprland.
+_xdg="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+for _fp_dir in "${HOME}/.local/share/flatpak/exports/share" "/var/lib/flatpak/exports/share"; do
+    if [ -d "$_fp_dir" ]; then
+        case ":$_xdg:" in
+            *":$_fp_dir:"*) ;;
+            *) _xdg="$_fp_dir:$_xdg" ;;
+        esac
+    fi
+done
+export XDG_DATA_DIRS="$_xdg"
 if [ -n "$signature" ]; then
     export HYPRLAND_INSTANCE_SIGNATURE="$signature"
 fi

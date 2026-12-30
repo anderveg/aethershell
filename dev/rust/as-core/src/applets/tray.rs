@@ -148,20 +148,39 @@ fn watcher_items() -> Option<Vec<String>> {
     Some(items)
 }
 
-fn live_items() -> Vec<String> {
+fn is_sni_service_name(name: &str) -> bool {
+    name.contains(".StatusNotifierItem-") || name.ends_with(".StatusNotifierItem")
+}
+
+fn parse_live_items(stdout: &str) -> Vec<(String, String)> {
+    let mut services = Vec::new();
+    for line in stdout.lines() {
+        let cols: Vec<&str> = line.split_whitespace().collect();
+        let Some(&name) = cols.first() else {
+            continue;
+        };
+        if !is_sni_service_name(name) {
+            continue;
+        }
+        // Ignorer les services activables non lancés (PID « - »).
+        if cols.get(1).copied() == Some("-") {
+            continue;
+        }
+        let unique = cols
+            .iter()
+            .copied()
+            .find(|tok| tok.starts_with(':'))
+            .unwrap_or("");
+        services.push((name.to_string(), unique.to_string()));
+    }
+    services
+}
+
+fn live_items() -> Vec<(String, String)> {
     let Some(out) = busctl(&["list", "--no-legend"]) else {
         return vec![];
     };
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    let mut services = Vec::new();
-    for line in stdout.lines() {
-        if let Some(name) = line.split_whitespace().next() {
-            if name.starts_with("org.kde.StatusNotifierItem-") {
-                services.push(name.to_string());
-            }
-        }
-    }
-    services
+    parse_live_items(&String::from_utf8_lossy(&out.stdout))
 }
 
 fn watcher_alive() -> bool {
@@ -179,8 +198,8 @@ fn heal(verbose: bool) {
         .into_iter()
         .map(|e| e.split('/').next().unwrap_or("").to_string())
         .collect();
-    for service in live_items() {
-        if have.contains(&service) {
+    for (service, unique) in live_items() {
+        if have.contains(&service) || (!unique.is_empty() && have.contains(&unique)) {
             continue;
         }
         if let Some(out) = busctl(&[
@@ -234,5 +253,32 @@ pub fn run_watchdog(args: &[String]) -> i32 {
         }
         let sleep_secs = if absences == 0 { interval } else { 3 };
         thread::sleep(Duration::from_secs(sleep_secs));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_live_items_accepte_flatpak_et_ignore_hotes() {
+        let out = [
+            "com.protonvpn.www.StatusNotifierItem-2 2694 xdg-dbus-proxy amo :1.76 user@1000.service - -",
+            "org.kde.StatusNotifierItem-1234-1 1234 app amo :1.99 user@1000.service - -",
+            "org.kde.StatusNotifierHost-44250-1798564213138 44250 quickshell amo :1.3081 user@1000.service - -",
+            "org.kde.StatusNotifierWatcher 44250 quickshell amo :1.3081 user@1000.service - -",
+            "com.system76.CosmicStatusNotifierWatcher - - - (activatable) - - -",
+            "com.example.StatusNotifierItem - - - (activatable) - - -",
+        ]
+        .join("\n");
+
+        let items = parse_live_items(&out);
+        assert_eq!(
+            items,
+            vec![
+                ("com.protonvpn.www.StatusNotifierItem-2".to_string(), ":1.76".to_string()),
+                ("org.kde.StatusNotifierItem-1234-1".to_string(), ":1.99".to_string()),
+            ]
+        );
     }
 }
